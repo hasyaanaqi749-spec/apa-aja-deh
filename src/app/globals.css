@@ -1,26 +1,144 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --blush-pink: #F8E8EE;
+  --lavender: #E9DDF5;
+  --baby-blue: #DCEAF5;
+  --sage-green: #E3EEDC;
+  --vanilla-cream: #FFF2D9;
+  --soft-white: #FFFCFA;
+  --dusty-rose: #C98FA6;
+  --warm-brown: #806B70;
+  --dark-text: #51454D;
+  --line-soft: #EBDCE2;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-blush: var(--blush-pink);
+  --color-lavender: var(--lavender);
+  --color-baby-blue: var(--baby-blue);
+  --color-sage: var(--sage-green);
+  --color-cream: var(--vanilla-cream);
+  --color-soft-white: var(--soft-white);
+  --color-dusty-rose: var(--dusty-rose);
+  --color-warm-brown: var(--warm-brown);
+  --color-dark-text: var(--dark-text);
+  --color-line-soft: var(--line-soft);
+  --font-sans: var(--font-body-sans), system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-scrapbook-serif), Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+html,
+body {
+  max-width: 100%;
+  overflow-x: hidden;
+  background-color: var(--soft-white);
+  color: var(--dark-text);
+  font-family: var(--font-body-sans), system-ui, -apple-system, sans-serif;
+  scroll-behavior: smooth;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: var(--font-scrapbook-serif), Georgia, serif;
+}
+
+/* Ring fokus keyboard yang jelas dan ramah aksesibilitas */
+:focus-visible {
+  outline: 2px solid var(--dusty-rose);
+  outline-offset: 2px;
+}
+
+/* Latar titik halus seperti kertas jurnal */
+.scrapbook-dot-paper {
+  background-color: var(--soft-white);
+  background-image: radial-gradient(rgba(128, 107, 112, 0.14) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Efek selotip washi pastel */
+.washi-tape {
+  position: relative;
+  box-shadow: 0 2px 6px rgba(81, 69, 77, 0.08);
+  backdrop-filter: blur(2px);
+}
+
+/* Bayangan lembut ala kertas scrapbook */
+.paper-shadow {
+  box-shadow: 0 10px 26px -12px rgba(81, 69, 77, 0.16), 0 2px 6px rgba(81, 69, 77, 0.05);
+}
+
+/* Animasi masuk halus untuk dropdown & panel mini */
+@keyframes scrapbookFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.scrapbook-fade-in {
+  animation: scrapbookFadeIn 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Utilitas animasi scroll ringan */
+.scroll-reveal {
+  opacity: 0;
+  transform: translateY(14px);
+  transition:
+    opacity 480ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+
+.scroll-reveal-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Konfeti pastel lembut untuk hasil kuis */
+@keyframes pastelConfettiFall {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -12vh, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--confetti-x, 18px), 95vh, 0) rotate(320deg);
+  }
+}
+
+.pastel-confetti-piece {
+  animation-name: pastelConfettiFall;
+  animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  animation-fill-mode: forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .scroll-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+    will-change: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

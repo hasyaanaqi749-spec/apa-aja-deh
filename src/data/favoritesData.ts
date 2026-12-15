@@ -1,0 +1,88 @@
+import type { FavoriteItem } from '@/types/content';
+
+export const PLACEHOLDER_FAVORITES: FavoriteItem[] = [
+  {
+    id: 'fav-music-1',
+    category: 'music',
+    title: '[Placeholder: Favorite Song Title]',
+    creatorOrArtist: '[Placeholder: Artist Name]',
+    note: {
+      en: '[Placeholder: Write why Oniel loves this song or what memory it brings back.]',
+      id: '[Placeholder: Tulis alasan Oniel menyukai lagu ini atau kenangan yang terasa saat mendengarnya.]',
+    },
+    coverImageUrl: null,
+    externalLink: null,
+    isFeaturedMusic: true,
+    sortOrder: 1,
+  },
+  {
+    id: 'fav-movie-1',
+    category: 'movie',
+    title: '[Placeholder: Favorite Movie Title]',
+    creatorOrArtist: '[Placeholder: Director / Studio]',
+    note: {
+      en: '[Placeholder: Share a short note about Oniel’s comfort movie or favorite scene.]',
+      id: '[Placeholder: Bagikan catatan singkat tentang film favorit Oniel atau adegan kesukaannya.]',
+    },
+    coverImageUrl: null,
+    externalLink: null,
+    isFeaturedMusic: false,
+    sortOrder: 2,
+  },
+  {
+    id: 'fav-series-1',
+    category: 'series',
+    title: '[Placeholder: Favorite TV Series]',
+    creatorOrArtist: '[Placeholder: Network / Platform]',
+    note: {
+      en: '[Placeholder: Add a cozy drama or series Oniel enjoys rewatching.]',
+      id: '[Placeholder: Tambahkan serial atau drama yang sering Oniel tonton ulang.]',
+    },
+    coverImageUrl: null,
+    externalLink: null,
+    isFeaturedMusic: false,
+    sortOrder: 3,
+  },
+  {
+    id: 'fav-anime-1',
+    category: 'anime',
+    title: '[Placeholder: Favorite Anime Title]',
+    creatorOrArtist: '[Placeholder: Animation Studio]',
+    note: {
+      en: '[Placeholder: Write what draws Oniel to this anime’s story or pastel art style.]',
+      id: '[Placeholder: Tulis hal yang membuat Oniel menyukai cerita atau visual anime ini.]',
+    },
+    coverImageUrl: null,
+    externalLink: null,
+    isFeaturedMusic: false,
+    sortOrder: 4,
+  },
+  {
+    id: 'fav-book-1',
+    category: 'book',
+    title: '[Placeholder: Favorite Book Title]',
+    creatorOrArtist: '[Placeholder: Author Name]',
+    note: {
+      en: '[Placeholder: Mention a favorite quote or chapter Oniel keeps bookmarked.]',
+      id: '[Placeholder: Ceritakan kutipan atau bab buku favorit yang selalu Oniel tandai.]',
+    },
+    coverImageUrl: null,
+    externalLink: null,
+    isFeaturedMusic: false,
+    sortOrder: 5,
+  },
+  {
+    id: 'fav-hobby-1',
+    category: 'hobby',
+    title: '[Placeholder: Favorite Hobby]',
+    creatorOrArtist: null,
+    note: {
+      en: '[Placeholder: Describe how Oniel spends his quiet free time.]',
+      id: '[Placeholder: Ceritakan kegiatan santai yang sering dilakukan Oniel saat waktu luang.]',
+    },
+    coverImageUrl: null,
+    externalLink: null,
+    isFeaturedMusic: false,
+    sortOrder: 6,
+  },
+];
