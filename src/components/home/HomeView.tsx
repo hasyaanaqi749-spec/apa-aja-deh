@@ -30,7 +30,9 @@ import {
   type PastelTone,
 } from '@/components/scrapbook/ScrapbookPrimitives';
 import type { NavRouteKey } from '@/lib/i18n/translations';
+import type { HomeContentOverrides } from '@/lib/supabase/queries';
 import type {
+  AboutProfileData,
   CurrentlyItem,
   FavoriteItem,
   MemoryItem,
@@ -77,6 +79,8 @@ interface HomeViewProps {
   favorites: FavoriteItem[];
   currently: CurrentlyItem[];
   tracks?: MusicTrackItem[];
+  profile?: AboutProfileData | null;
+  homeConfig?: HomeContentOverrides;
 }
 
 export function HomeView({
@@ -84,10 +88,84 @@ export function HomeView({
   favorites,
   currently,
   tracks = [],
+  profile = null,
+  homeConfig,
 }: HomeViewProps) {
   const { language, t } = useLanguage();
   const navByKey = new Map(t.nav.items.map((item) => [item.key, item]));
   const sectionCards = FEATURED_CARD_KEYS.map((key) => navByKey.get(key)!);
+
+  const pickText = (
+    override: { en: string; id: string } | undefined,
+    fallback: string
+  ) => {
+    if (!override) return fallback;
+    const preferred =
+      language === 'id'
+        ? override.id || override.en
+        : override.en || override.id;
+    return preferred.trim() || fallback;
+  };
+
+  const profileTagline =
+    (language === 'id'
+      ? profile?.tagline.id || profile?.tagline.en
+      : profile?.tagline.en || profile?.tagline.id
+    )?.trim() ?? '';
+
+  const profileIntro =
+    (language === 'id'
+      ? profile?.introduction.id || profile?.introduction.en
+      : profile?.introduction.en || profile?.introduction.id
+    )?.trim() ?? '';
+
+  const profileNicknameFallback = profile?.nickname?.trim()
+    ? language === 'id'
+      ? `Atau akrab disapa ${profile.nickname.trim()}`
+      : `Usually called ${profile.nickname.trim()}`
+    : t.home.nicknameLine;
+
+  const greetingBadge = pickText(
+    homeConfig?.greetingBadge,
+    t.home.greetingBadge
+  );
+  const characterName = pickText(
+    homeConfig?.characterName,
+    profile?.fullName?.trim() || t.home.characterName
+  );
+  const nicknameLine = pickText(
+    homeConfig?.nicknameLine,
+    profileNicknameFallback
+  );
+  const tagline = pickText(
+    homeConfig?.tagline,
+    profileTagline || t.home.tagline
+  );
+  const intro = pickText(homeConfig?.intro, profileIntro || t.home.intro);
+
+  const polaroidImageUrl =
+    homeConfig?.polaroidImageUrl?.trim() || profile?.avatarUrl?.trim() || '';
+  const polaroidCaption = pickText(
+    homeConfig?.polaroidCaption,
+    t.home.polaroidCaption
+  );
+  const polaroidSubcaption = pickText(
+    homeConfig?.polaroidSubcaption,
+    t.home.polaroidSubcaption
+  );
+
+  const exploreTitle = pickText(homeConfig?.exploreTitle, t.home.exploreTitle);
+  const exploreSubtitle = pickText(
+    homeConfig?.exploreSubtitle,
+    t.home.exploreSubtitle
+  );
+  const previewTitle = pickText(homeConfig?.previewTitle, t.home.previewTitle);
+  const previewSubtitle = pickText(
+    homeConfig?.previewSubtitle,
+    t.home.previewSubtitle
+  );
+  const primaryCta = pickText(homeConfig?.ctaPrimary, t.home.primaryCta);
+  const secondaryCta = pickText(homeConfig?.ctaSecondary, t.home.secondaryCta);
 
   const featuredTrack =
     tracks.find((track) => track.isFeatured) ?? tracks[0] ?? null;
@@ -121,8 +199,11 @@ export function HomeView({
         <div className="min-w-0 space-y-5 lg:col-span-7">
           <div className="flex flex-wrap items-center gap-2">
             <div className="inline-flex items-center gap-2 rounded-xl border border-line-soft bg-blush px-3.5 py-1.5 text-xs font-semibold text-dark-text">
-              <Sparkles className="h-3.5 w-3.5 text-warm-brown" aria-hidden="true" />
-              <span>{t.home.greetingBadge}</span>
+              <Sparkles
+                className="h-3.5 w-3.5 text-warm-brown"
+                aria-hidden="true"
+              />
+              <span>{greetingBadge}</span>
             </div>
             <ScrapbookSticker
               icon="star"
@@ -133,36 +214,39 @@ export function HomeView({
 
           <div className="space-y-2">
             <h1 className="font-display text-4xl font-bold tracking-tight text-dark-text sm:text-5xl lg:text-6xl">
-              {t.home.characterName}
+              {characterName}
             </h1>
             <p className="font-display text-xl italic text-warm-brown sm:text-2xl">
-              {t.home.nicknameLine}
+              {nicknameLine}
             </p>
           </div>
 
           <p className="font-display text-lg font-medium text-dark-text sm:text-xl">
-            “{t.home.tagline}”
+            “{tagline}”
           </p>
 
           <p className="max-w-xl text-sm leading-relaxed text-warm-brown sm:text-base">
-            {t.home.intro}
+            {intro}
           </p>
 
           <div className="flex flex-wrap items-center gap-3 pt-2">
             <Link
               href="/about"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dusty-rose/50 bg-blush px-5 py-2.5 text-sm font-semibold text-dark-text hover:bg-dusty-rose/30 active:scale-[0.98] transition-all duration-150"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dusty-rose/50 bg-blush px-5 py-2.5 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-dusty-rose/30 active:scale-[0.98]"
             >
-              <span>{t.home.primaryCta}</span>
-              <ArrowRight className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+              <span>{primaryCta}</span>
+              <ArrowRight
+                className="h-4 w-4 text-warm-brown"
+                aria-hidden="true"
+              />
             </Link>
 
             <Link
               href="/letters"
-              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-soft bg-cream px-5 py-2.5 text-sm font-semibold text-dark-text hover:bg-lavender/60 active:scale-[0.98] transition-all duration-150"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-soft bg-cream px-5 py-2.5 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-lavender/60 active:scale-[0.98]"
             >
               <Mail className="h-4 w-4 text-warm-brown" aria-hidden="true" />
-              <span>{t.home.secondaryCta}</span>
+              <span>{secondaryCta}</span>
             </Link>
           </div>
         </div>
@@ -170,20 +254,31 @@ export function HomeView({
         {/* Hero Polaroid + Desk Memo Widget */}
         <div className="mx-auto w-full max-w-sm space-y-4 lg:col-span-5 lg:max-w-none">
           <PolaroidFrame
-            caption={t.home.polaroidCaption}
-            subcaption={t.home.polaroidSubcaption}
+            caption={polaroidCaption}
+            subcaption={polaroidSubcaption}
             tilt="right"
             tapeTone="lavender"
           >
-            <div className="relative flex aspect-4/3 w-full flex-col items-center justify-center overflow-hidden bg-linear-to-br from-blush/70 via-soft-white to-baby-blue/70 p-4 text-center">
-              <DiaryCoverDoodle />
-              <p className="mt-1 font-display text-base font-semibold text-dark-text">
-                {t.brand}
-              </p>
-              <p className="mt-0.5 max-w-xs text-xs leading-relaxed text-warm-brown">
-                {t.home.tagline}
-              </p>
-            </div>
+            {polaroidImageUrl ? (
+              <div className="relative aspect-4/3 w-full overflow-hidden bg-blush/30">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={polaroidImageUrl}
+                  alt={characterName}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transition-none"
+                />
+              </div>
+            ) : (
+              <div className="relative flex aspect-4/3 w-full flex-col items-center justify-center overflow-hidden bg-linear-to-br from-blush/70 via-soft-white to-baby-blue/70 p-4 text-center">
+                <DiaryCoverDoodle />
+                <p className="mt-1 font-display text-base font-semibold text-dark-text">
+                  {t.brand}
+                </p>
+                <p className="mt-0.5 max-w-xs text-xs leading-relaxed text-warm-brown">
+                  {tagline}
+                </p>
+              </div>
+            )}
           </PolaroidFrame>
 
           {/* Mini Desk Note: Current Mood & Track */}
@@ -201,10 +296,13 @@ export function HomeView({
                 {currentMood ? (
                   <Link
                     href="/currently"
-                    className="rounded-xl border border-line-soft bg-soft-white/90 px-3 py-2.5 hover:border-dusty-rose/50 transition-colors"
+                    className="rounded-xl border border-line-soft bg-soft-white/90 px-3 py-2.5 transition-colors hover:border-dusty-rose/50"
                   >
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-warm-brown">
-                      <Coffee className="h-3 w-3 text-dusty-rose" aria-hidden="true" />
+                      <Coffee
+                        className="h-3 w-3 text-dusty-rose"
+                        aria-hidden="true"
+                      />
                       <span>{moodLabel}</span>
                     </span>
                     <p className="mt-0.5 truncate text-xs font-semibold text-dark-text">
@@ -216,10 +314,13 @@ export function HomeView({
                 {featuredTrack ? (
                   <Link
                     href="/music"
-                    className="rounded-xl border border-line-soft bg-soft-white/90 px-3 py-2.5 hover:border-dusty-rose/50 transition-colors"
+                    className="rounded-xl border border-line-soft bg-soft-white/90 px-3 py-2.5 transition-colors hover:border-dusty-rose/50"
                   >
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-warm-brown">
-                      <Disc3 className="h-3 w-3 text-dusty-rose" aria-hidden="true" />
+                      <Disc3
+                        className="h-3 w-3 text-dusty-rose"
+                        aria-hidden="true"
+                      />
                       <span>{trackLabel}</span>
                     </span>
                     <p className="mt-0.5 truncate text-xs font-semibold text-dark-text">
@@ -241,13 +342,16 @@ export function HomeView({
           <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div className="space-y-1">
               <h2 className="font-display text-2xl font-semibold text-dark-text sm:text-3xl">
-                {t.home.exploreTitle}
+                {exploreTitle}
               </h2>
               <p className="max-w-2xl text-sm text-warm-brown sm:text-base">
-                {t.home.exploreSubtitle}
+                {exploreSubtitle}
               </p>
             </div>
-            <WashiTape tone="sage" className="hidden sm:inline-block rotate-1" />
+            <WashiTape
+              tone="sage"
+              className="hidden rotate-1 sm:inline-block"
+            />
           </div>
         </ScrollReveal>
 
@@ -259,7 +363,7 @@ export function HomeView({
               <ScrollReveal key={item.key} delayMs={Math.min(idx * 35, 240)}>
                 <Link
                   href={item.href}
-                  className="group block h-full min-w-0 rounded-2xl active:scale-[0.98] transition-transform duration-150"
+                  className="group block h-full min-w-0 rounded-2xl transition-transform duration-150 active:scale-[0.98]"
                 >
                   <StickyNoteCard
                     tone={item.tone}
@@ -285,7 +389,7 @@ export function HomeView({
                       </p>
                     </div>
 
-                    <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-dark-text group-hover:underline underline-offset-4">
+                    <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-dark-text underline-offset-4 group-hover:underline">
                       <span>{t.home.openSection}</span>
                       <ArrowRight
                         className="h-3.5 w-3.5 transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
@@ -307,10 +411,10 @@ export function HomeView({
         <ScrollReveal>
           <div className="space-y-1">
             <h2 className="font-display text-2xl font-semibold text-dark-text sm:text-3xl">
-              {t.home.previewTitle}
+              {previewTitle}
             </h2>
             <p className="max-w-2xl text-sm text-warm-brown sm:text-base">
-              {t.home.previewSubtitle}
+              {previewSubtitle}
             </p>
           </div>
         </ScrollReveal>
@@ -329,7 +433,10 @@ export function HomeView({
                   <h3 className="font-display text-xl font-semibold text-dark-text">
                     {t.home.memoriesPreview.label}
                   </h3>
-                  <BookOpen className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                  <BookOpen
+                    className="h-4 w-4 text-warm-brown"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div className="mt-4 space-y-3">
@@ -363,10 +470,13 @@ export function HomeView({
 
               <Link
                 href="/memories"
-                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-dark-text hover:underline underline-offset-4"
+                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-dark-text underline-offset-4 hover:underline"
               >
                 <span>{t.home.memoriesPreview.viewAll}</span>
-                <ArrowRight className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 text-warm-brown"
+                  aria-hidden="true"
+                />
               </Link>
             </StickyNoteCard>
           </ScrollReveal>
@@ -384,7 +494,10 @@ export function HomeView({
                   <h3 className="font-display text-xl font-semibold text-dark-text">
                     {t.home.favoritesPreview.label}
                   </h3>
-                  <Heart className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                  <Heart
+                    className="h-4 w-4 text-warm-brown"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div className="mt-4 space-y-3">
@@ -418,10 +531,13 @@ export function HomeView({
 
               <Link
                 href="/favorites"
-                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-dark-text hover:underline underline-offset-4"
+                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-dark-text underline-offset-4 hover:underline"
               >
                 <span>{t.home.favoritesPreview.viewAll}</span>
-                <ArrowRight className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 text-warm-brown"
+                  aria-hidden="true"
+                />
               </Link>
             </StickyNoteCard>
           </ScrollReveal>
@@ -439,7 +555,10 @@ export function HomeView({
                   <h3 className="font-display text-xl font-semibold text-dark-text">
                     {t.home.currentlyPreview.label}
                   </h3>
-                  <Coffee className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                  <Coffee
+                    className="h-4 w-4 text-warm-brown"
+                    aria-hidden="true"
+                  />
                 </div>
 
                 <div className="mt-4">
@@ -469,10 +588,13 @@ export function HomeView({
 
               <Link
                 href="/currently"
-                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-dark-text hover:underline underline-offset-4"
+                className="mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-dark-text underline-offset-4 hover:underline"
               >
                 <span>{t.home.currentlyPreview.viewAll}</span>
-                <ArrowRight className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                <ArrowRight
+                  className="h-4 w-4 text-warm-brown"
+                  aria-hidden="true"
+                />
               </Link>
             </StickyNoteCard>
           </ScrollReveal>
@@ -498,17 +620,20 @@ export function HomeView({
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
                 href="/quiz"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-dusty-rose/40 bg-soft-white px-4 py-2 text-sm font-semibold text-dark-text hover:bg-blush/60 active:scale-[0.98] transition-all duration-150"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-dusty-rose/40 bg-soft-white px-4 py-2 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-blush/60 active:scale-[0.98]"
               >
-                <Sparkles className="h-4 w-4 text-dusty-rose" aria-hidden="true" />
+                <Sparkles
+                  className="h-4 w-4 text-dusty-rose"
+                  aria-hidden="true"
+                />
                 <span>{takeQuizLabel}</span>
               </Link>
               <Link
                 href="/letters"
-                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line-soft bg-cream px-4 py-2 text-sm font-semibold text-dark-text hover:bg-soft-white active:scale-[0.98] transition-all duration-150"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line-soft bg-cream px-4 py-2 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-soft-white active:scale-[0.98]"
               >
                 <Mail className="h-4 w-4 text-warm-brown" aria-hidden="true" />
-                <span>{t.home.secondaryCta}</span>
+                <span>{secondaryCta}</span>
               </Link>
             </div>
           </div>

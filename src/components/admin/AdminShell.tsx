@@ -10,6 +10,7 @@ import {
   ExternalLink,
   Heart,
   HelpCircle,
+  Home,
   Images,
   LayoutDashboard,
   LogOut,
@@ -46,6 +47,7 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     groupLabel: 'Konten Personal',
     items: [
+      { label: 'Home / Beranda', href: '/admin/home', icon: Home },
       { label: 'Profile', href: '/admin/profile', icon: UserRound },
       { label: 'Favorites', href: '/admin/favorites', icon: Heart },
       { label: 'Moodboard', href: '/admin/moodboard', icon: Images },
@@ -64,6 +66,13 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: 'Settings', href: '/admin/settings', icon: Settings },
     ],
   },
+];
+
+const MOBILE_QUICK_ITEMS: AdminNavItem[] = [
+  { label: 'Overview', href: '/admin', icon: LayoutDashboard },
+  { label: 'Home', href: '/admin/home', icon: Home },
+  { label: 'Profile', href: '/admin/profile', icon: UserRound },
+  { label: 'Surat', href: '/admin/guestbook', icon: Mail },
 ];
 
 interface AdminShellProps {
@@ -106,12 +115,13 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
                   <Link
                     href={item.href}
                     title={collapsed ? item.label : undefined}
+                    aria-current={active ? 'page' : undefined}
                     onClick={
                       closeMobileOnClick
                         ? () => setIsMobileOpen(false)
                         : undefined
                     }
-                    className={`flex min-h-10 items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-colors ${
+                    className={`flex min-h-11 items-center gap-3 rounded-2xl px-3 py-2 text-sm font-medium transition-colors ${
                       active
                         ? 'bg-[#F8E8EE] text-[#51454D] shadow-xs'
                         : 'text-[#806B70] hover:bg-[#FFF2D9]/70 hover:text-[#51454D]'
@@ -149,7 +159,7 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#F8E8EE] text-[#C98FA6]">
                   <ShieldCheck className="h-4 w-4" />
                 </span>
-                <span className="font-serif text-base font-semibold text-[#51454D] truncate">
+                <span className="truncate font-serif text-base font-semibold text-[#51454D]">
                   Oniel Admin
                 </span>
               </Link>
@@ -174,7 +184,7 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
 
           {renderNavLinks(isCollapsed, false)}
 
-          <div className="border-t border-[#F8E8EE] p-3 space-y-2">
+          <div className="space-y-2 border-t border-[#F8E8EE] p-3">
             {!isCollapsed ? (
               <div className="rounded-2xl bg-[#F8E8EE]/50 px-3 py-2 text-xs text-[#806B70]">
                 <p className="font-medium text-[#51454D]">Admin Aktif</p>
@@ -251,9 +261,53 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
             </div>
           </header>
 
-          <main className="flex-1 p-4 sm:p-6 lg:p-8">{children}</main>
+          <main className="flex-1 p-4 pb-24 sm:p-6 sm:pb-24 lg:p-8 lg:pb-8">
+            {children}
+          </main>
         </div>
       </div>
+
+      {/* Quick Navigation Bar khusus HP & Tablet */}
+      <nav
+        aria-label="Navigasi Cepat Admin Mobile"
+        className="fixed inset-x-0 bottom-0 z-30 border-t border-[#E9DDF5] bg-[#FFFCFA]/95 px-2 pt-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-[0_-6px_20px_-10px_rgba(81,69,77,0.18)] backdrop-blur-xs lg:hidden"
+      >
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
+          {MOBILE_QUICK_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = isItemActive(item.href);
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={active ? 'page' : undefined}
+                className={`flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[11px] font-medium transition-colors ${
+                  active
+                    ? 'bg-[#F8E8EE] text-[#51454D]'
+                    : 'text-[#806B70] hover:bg-[#FFF2D9]/70 hover:text-[#51454D]'
+                }`}
+              >
+                <Icon
+                  className={`h-4 w-4 ${
+                    active ? 'text-[#C98FA6]' : 'text-[#806B70]'
+                  }`}
+                />
+                <span className="truncate">{item.label}</span>
+              </Link>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setIsMobileOpen(true)}
+            className="flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 py-1 text-[11px] font-medium text-[#806B70] transition-colors hover:bg-[#FFF2D9]/70 hover:text-[#51454D]"
+          >
+            <Menu className="h-4 w-4 text-[#806B70]" />
+            <span className="truncate">Semua</span>
+          </button>
+        </div>
+      </nav>
 
       {isMobileOpen ? (
         <div className="fixed inset-0 z-50 flex lg:hidden">
@@ -288,7 +342,7 @@ export function AdminShell({ adminEmail, children }: AdminShellProps) {
 
             {renderNavLinks(false, true)}
 
-            <div className="border-t border-[#F8E8EE] p-4 space-y-2.5">
+            <div className="space-y-2.5 border-t border-[#F8E8EE] p-4">
               <div className="rounded-2xl bg-[#F8E8EE]/50 px-3 py-2 text-xs text-[#806B70]">
                 <p className="font-medium text-[#51454D]">Login sebagai</p>
                 <p className="truncate">{adminEmail}</p>

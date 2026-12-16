@@ -26,6 +26,62 @@ export interface QueryResult<T> {
   error: string | null;
 }
 
+export interface HomeBilingualOverride {
+  en: string;
+  id: string;
+}
+
+export interface HomeContentOverrides {
+  greetingBadge: HomeBilingualOverride;
+  characterName: HomeBilingualOverride;
+  nicknameLine: HomeBilingualOverride;
+  tagline: HomeBilingualOverride;
+  intro: HomeBilingualOverride;
+  polaroidImageUrl: string;
+  polaroidCaption: HomeBilingualOverride;
+  polaroidSubcaption: HomeBilingualOverride;
+  exploreTitle: HomeBilingualOverride;
+  exploreSubtitle: HomeBilingualOverride;
+  previewTitle: HomeBilingualOverride;
+  previewSubtitle: HomeBilingualOverride;
+  ctaPrimary: HomeBilingualOverride;
+  ctaSecondary: HomeBilingualOverride;
+}
+
+const PUBLIC_HOME_SETTING_KEYS = [
+  'home_greeting_badge',
+  'home_character_name',
+  'home_nickname_line',
+  'home_tagline',
+  'home_intro',
+  'home_polaroid_image',
+  'home_polaroid_caption',
+  'home_polaroid_subcaption',
+  'home_explore_title',
+  'home_explore_subtitle',
+  'home_preview_title',
+  'home_preview_subtitle',
+  'home_cta_primary',
+  'home_cta_secondary',
+] as const;
+
+const EMPTY_HOME_OVERRIDES: HomeContentOverrides = {
+  greetingBadge: { en: '', id: '' },
+  characterName: { en: '', id: '' },
+  nicknameLine: { en: '', id: '' },
+  tagline: { en: '', id: '' },
+  intro: { en: '', id: '' },
+  polaroidImageUrl: '',
+  polaroidCaption: { en: '', id: '' },
+  polaroidSubcaption: { en: '', id: '' },
+  exploreTitle: { en: '', id: '' },
+  exploreSubtitle: { en: '', id: '' },
+  previewTitle: { en: '', id: '' },
+  previewSubtitle: { en: '', id: '' },
+  ctaPrimary: { en: '', id: '' },
+  ctaSecondary: { en: '', id: '' },
+};
+
 const VALID_TONES: PastelTone[] = [
   'blush',
   'lavender',
@@ -130,7 +186,10 @@ function toCurrentlyType(value: unknown): CurrentlyActivityType {
 function parseTraits(raw: unknown): PersonalityTrait[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null
+    )
     .map((item, idx) => {
       const title = (item.title as Record<string, unknown> | undefined) ?? {};
       const desc =
@@ -152,7 +211,10 @@ function parseTraits(raw: unknown): PersonalityTrait[] {
 function parseExtraDetails(raw: unknown): ProfileExtraDetail[] {
   if (!Array.isArray(raw)) return [];
   return raw
-    .filter((item): item is Record<string, unknown> => typeof item === 'object' && item !== null)
+    .filter(
+      (item): item is Record<string, unknown> =>
+        typeof item === 'object' && item !== null
+    )
     .map((item, idx) => {
       const label = (item.label as Record<string, unknown> | undefined) ?? {};
       const value = (item.value as Record<string, unknown> | undefined) ?? {};
@@ -168,6 +230,63 @@ function parseExtraDetails(raw: unknown): ProfileExtraDetail[] {
         },
       };
     });
+}
+
+export async function getPublicHomeSettings(): Promise<
+  QueryResult<HomeContentOverrides>
+> {
+  noStore();
+  try {
+    const supabase = createPublicClient();
+    const { data, error } = await supabase
+      .from('site_settings')
+      .select('setting_key, value_en, value_id')
+      .eq('is_public', true)
+      .in('setting_key', [...PUBLIC_HOME_SETTING_KEYS]);
+
+    if (error) {
+      return { data: EMPTY_HOME_OVERRIDES, error: error.message };
+    }
+
+    const byKey = new Map<string, HomeBilingualOverride>();
+    for (const row of data ?? []) {
+      byKey.set(row.setting_key, {
+        en: typeof row.value_en === 'string' ? row.value_en.trim() : '',
+        id: typeof row.value_id === 'string' ? row.value_id.trim() : '',
+      });
+    }
+
+    const pick = (key: string): HomeBilingualOverride =>
+      byKey.get(key) ?? { en: '', id: '' };
+
+    const polaroid = byKey.get('home_polaroid_image');
+
+    return {
+      data: {
+        greetingBadge: pick('home_greeting_badge'),
+        characterName: pick('home_character_name'),
+        nicknameLine: pick('home_nickname_line'),
+        tagline: pick('home_tagline'),
+        intro: pick('home_intro'),
+        polaroidImageUrl: polaroid?.en || polaroid?.id || '',
+        polaroidCaption: pick('home_polaroid_caption'),
+        polaroidSubcaption: pick('home_polaroid_subcaption'),
+        exploreTitle: pick('home_explore_title'),
+        exploreSubtitle: pick('home_explore_subtitle'),
+        previewTitle: pick('home_preview_title'),
+        previewSubtitle: pick('home_preview_subtitle'),
+        ctaPrimary: pick('home_cta_primary'),
+        ctaSecondary: pick('home_cta_secondary'),
+      },
+      error: null,
+    };
+  } catch (err) {
+    return {
+      data: EMPTY_HOME_OVERRIDES,
+      error:
+        err instanceof Error ? err.message : 'Failed to load home settings.',
+    };
+  }
 }
 
 export async function getPublicAboutProfile(): Promise<
