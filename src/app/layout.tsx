@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Fraunces, Plus_Jakarta_Sans } from 'next/font/google';
 import { PublicLayoutWrapper } from '@/components/layout/PublicLayoutWrapper';
 import { LanguageProvider } from '@/components/providers/LanguageProvider';
@@ -20,6 +20,12 @@ const bodySans = Plus_Jakarta_Sans({
 
 const siteUrl = getSiteUrl();
 
+export const viewport: Viewport = {
+  themeColor: '#F8E8EE',
+  width: 'device-width',
+  initialScale: 1,
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   applicationName: "Oniel's Diary",
@@ -36,6 +42,11 @@ export const metadata: Metadata = {
     'Digital Scrapbook',
     'Pastel Diary',
   ],
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'Oniel Diary',
+  },
   openGraph: {
     type: 'website',
     url: siteUrl,

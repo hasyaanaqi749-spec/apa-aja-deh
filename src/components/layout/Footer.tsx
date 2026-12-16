@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { useLanguage } from '@/components/providers/LanguageProvider';
+import { PWAInstallButton } from '@/components/pwa/PWAInstallButton';
 import { WashiTape } from '@/components/scrapbook/ScrapbookPrimitives';
 
 export function Footer() {
@@ -28,6 +29,7 @@ export function Footer() {
               {t.footer.note}
             </p>
             <p className="text-xs text-warm-brown">{t.footer.subnote}</p>
+            <PWAInstallButton />
           </div>
 
           <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-sm sm:grid-cols-3">
@@ -35,7 +37,7 @@ export function Footer() {
               <Link
                 key={item.key}
                 href={item.href}
-                className="py-1 text-warm-brown hover:text-dark-text hover:underline underline-offset-4 transition-colors duration-150"
+                className="py-1 text-warm-brown underline-offset-4 transition-colors duration-150 hover:text-dark-text hover:underline"
               >
                 {item.label}
               </Link>

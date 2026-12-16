@@ -1,6 +1,11 @@
 'use client';
 
-import { useState, useTransition, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useState,
+  useTransition,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -32,6 +37,10 @@ import {
   AdminNotice,
   AdminPageHeader,
 } from '@/components/admin/AdminUiPrimitives';
+import {
+  compressAndUploadDiaryImage,
+  formatFileSizeLabel,
+} from '@/lib/utils/uploadAdminImage';
 import type { MusicPlaylistCategory, PastelTone } from '@/types/content';
 
 interface MusicManagerProps {
@@ -74,16 +83,15 @@ const EMPTY_FORM: SaveMusicPayload = {
   isPublished: true,
 };
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_BYTES = 5 * 1024 * 1024;
-
 export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
   const [playlistFilter, setPlaylistFilter] = useState('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState<SaveMusicPayload>(EMPTY_FORM);
-  const [deleteTarget, setDeleteTarget] = useState<AdminMusicRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminMusicRecord | null>(
+    null
+  );
 
   const [isUploading, setIsUploading] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -137,44 +145,28 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
     event.target.value = '';
     if (!file) return;
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setFeedback({
-        variant: 'error',
-        message: 'Format artwork harus JPEG, PNG, WebP, atau GIF.',
-      });
-      return;
-    }
-    if (file.size > MAX_BYTES) {
-      setFeedback({ variant: 'error', message: 'Ukuran artwork maks. 5 MB.' });
-      return;
-    }
-
+    setFeedback(null);
     setIsUploading(true);
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('folder', 'music');
 
-      const res = await fetch('/api/admin/upload', { method: 'POST', body });
-      const data = (await res.json()) as { publicUrl?: string; error?: string };
+    const result = await compressAndUploadDiaryImage(file, 'music');
+    setIsUploading(false);
 
-      if (!res.ok || !data.publicUrl) {
-        setFeedback({
-          variant: 'error',
-          message: data.error ?? 'Gagal mengunggah album artwork.',
-        });
-        return;
-      }
-
-      setForm((prev) => ({ ...prev, artworkUrl: data.publicUrl ?? '' }));
-    } catch {
+    if (!result.ok) {
       setFeedback({
         variant: 'error',
-        message: 'Kesalahan jaringan saat mengunggah artwork.',
+        message: result.error,
       });
-    } finally {
-      setIsUploading(false);
+      return;
     }
+
+    setForm((prev) => ({ ...prev, artworkUrl: result.publicUrl }));
+    const sizeInfo = result.wasCompressed
+      ? ` (${formatFileSizeLabel(result.originalBytes)} → ${formatFileSizeLabel(result.uploadedBytes)})`
+      : '';
+    setFeedback({
+      variant: 'success',
+      message: `Album artwork siap disimpan${sizeInfo}!`,
+    });
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -240,7 +232,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
           <div className="flex flex-wrap gap-2">
             <Link
               href="/music"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/60"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/60"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Halaman Publik</span>
@@ -248,7 +240,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B87D95]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B87D95]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Lagu</span>
@@ -258,7 +250,11 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
       />
 
       {loadError ? (
-        <AdminNotice variant="error" title="Gagal memuat data" message={loadError} />
+        <AdminNotice
+          variant="error"
+          title="Gagal memuat data"
+          message={loadError}
+        />
       ) : null}
 
       {feedback && !isModalOpen ? (
@@ -273,7 +269,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari judul lagu, artis, atau album..."
-            className="min-h-10 w-full rounded-2xl border border-[#E9DDF5] bg-white pl-10 pr-4 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+            className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white pl-10 pr-4 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -281,7 +277,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
           aria-label="Filter playlist"
           value={playlistFilter}
           onChange={(e) => setPlaylistFilter(e.target.value)}
-          className="min-h-10 rounded-2xl border border-[#E9DDF5] bg-white px-3 text-xs font-medium text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+          className="min-h-11 rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base font-medium text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-xs"
         >
           <option value="all">Semua Playlist ({initialItems.length})</option>
           {PLAYLIST_OPTIONS.map((opt) => (
@@ -300,7 +296,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B87D95]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B87D95]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Lagu Pertama</span>
@@ -359,7 +355,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                   </div>
                 </div>
 
-                {(item.noteId || item.noteEn) ? (
+                {item.noteId || item.noteEn ? (
                   <p className="mt-3 line-clamp-2 text-xs text-[#806B70]">
                     {item.noteId || item.noteEn}
                   </p>
@@ -371,14 +367,20 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                   type="button"
                   disabled={isPending}
                   onClick={() => handleToggleFeatured(item)}
-                  className={`inline-flex min-h-9 items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
+                  className={`inline-flex min-h-10 items-center gap-1 rounded-xl border px-2.5 py-1 text-xs font-medium transition-colors ${
                     item.isFeatured
                       ? 'border-[#F2D3A0] bg-[#FFF2D9] text-[#8E6A38]'
                       : 'border-[#E9DDF5] bg-white text-[#806B70] hover:bg-[#FFF2D9]/60'
                   }`}
                 >
-                  <Star className={`h-3.5 w-3.5 ${item.isFeatured ? 'fill-current' : ''}`} />
-                  <span>{item.isFeatured ? 'Unggulan' : 'Jadikan Featured'}</span>
+                  <Star
+                    className={`h-3.5 w-3.5 ${
+                      item.isFeatured ? 'fill-current' : ''
+                    }`}
+                  />
+                  <span>
+                    {item.isFeatured ? 'Unggulan' : 'Jadikan Featured'}
+                  </span>
                 </button>
 
                 <div className="flex items-center gap-1.5">
@@ -387,7 +389,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     disabled={isPending}
                     onClick={() => handleTogglePublish(item)}
                     aria-label={item.isPublished ? 'Set Draft' : 'Publish'}
-                    className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#E9DDF5] bg-white px-2.5 text-xs font-medium text-[#51454D] hover:bg-[#FFF2D9]/60"
+                    className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#E9DDF5] bg-white px-2.5 text-xs font-medium text-[#51454D] hover:bg-[#FFF2D9]/60"
                   >
                     {item.isPublished ? (
                       <EyeOff className="h-3.5 w-3.5" />
@@ -400,7 +402,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     disabled={isPending}
                     onClick={() => openEdit(item)}
                     aria-label={`Edit ${item.title}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E9DDF5] bg-white text-[#51454D] hover:bg-[#E9DDF5]/60"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E9DDF5] bg-white text-[#51454D] hover:bg-[#E9DDF5]/60"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
@@ -409,7 +411,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     disabled={isPending}
                     onClick={() => setDeleteTarget(item)}
                     aria-label={`Hapus ${item.title}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#F8E8EE] bg-white text-[#B85C7E] hover:bg-[#F8E8EE]"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#F8E8EE] bg-white text-[#B85C7E] hover:bg-[#F8E8EE]"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -425,9 +427,9 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#51454D]/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#51454D]/40 p-2 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow">
+          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
             <div className="flex items-center justify-between border-b border-[#F8E8EE] pb-4">
               <h2 className="font-serif text-xl font-semibold text-[#51454D]">
                 {form.id ? 'Edit Lagu' : 'Tambah Lagu Baru'}
@@ -435,7 +437,8 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#806B70] hover:bg-[#F8E8EE]"
+                aria-label="Tutup modal"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#806B70] hover:bg-[#F8E8EE]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -443,7 +446,10 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
 
             {feedback ? (
               <div className="mt-4">
-                <AdminNotice variant={feedback.variant} message={feedback.message} />
+                <AdminNotice
+                  variant={feedback.variant}
+                  message={feedback.message}
+                />
               </div>
             ) : null}
 
@@ -460,7 +466,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, title: e.target.value }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -474,7 +480,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, artist: e.target.value }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -490,7 +496,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                         albumOrRelease: e.target.value,
                       }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -502,10 +508,11 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     onChange={(e) =>
                       setForm((prev) => ({
                         ...prev,
-                        playlistCategory: e.target.value as MusicPlaylistCategory,
+                        playlistCategory: e.target
+                          .value as MusicPlaylistCategory,
                       }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   >
                     {PLAYLIST_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -527,7 +534,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                         platformName: e.target.value,
                       }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
@@ -543,7 +550,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                           tone: e.target.value as PastelTone,
                         }))
                       }
-                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     >
                       {TONE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -565,33 +572,61 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                           sortOrder: Number(e.target.value) || 0,
                         }))
                       }
-                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                   </div>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-[#F8E8EE] bg-white p-4 space-y-2.5">
+              <div className="space-y-3 rounded-2xl border border-[#F8E8EE] bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="text-xs font-medium text-[#51454D]">
-                    Album Artwork (Maks. 5 MB)
+                    Album Artwork (Otomatis dikompres)
                   </span>
-                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E9DDF5] px-3 py-1.5 text-xs font-semibold text-[#51454D] hover:bg-[#DECBF2]">
-                    {isUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="h-3.5 w-3.5" />
-                    )}
-                    <span>{isUploading ? 'Mengunggah...' : 'Unggah Artwork'}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      onChange={handleArtworkUpload}
-                      disabled={isUploading || isPending}
-                      className="sr-only"
-                    />
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E9DDF5] px-3 py-1.5 text-xs font-semibold text-[#51454D] hover:bg-[#DECBF2]">
+                      {isUploading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ImagePlus className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {isUploading ? 'Mengompres...' : 'Unggah Artwork'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleArtworkUpload}
+                        disabled={isUploading || isPending}
+                        className="sr-only"
+                      />
+                    </label>
+                    {form.artworkUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({ ...prev, artworkUrl: '' }))
+                        }
+                        className="inline-flex min-h-10 items-center rounded-xl border border-[#F8E8EE] px-2.5 text-xs font-medium text-[#B85C7E] hover:bg-[#F8E8EE]"
+                      >
+                        Hapus
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
+
+                {form.artworkUrl ? (
+                  <div className="relative h-24 w-24 overflow-hidden rounded-2xl border border-[#E9DDF5] bg-[#E9DDF5]/40">
+                    <Image
+                      src={form.artworkUrl}
+                      alt="Preview album artwork"
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  </div>
+                ) : null}
+
                 <input
                   type="url"
                   value={form.artworkUrl}
@@ -599,7 +634,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     setForm((prev) => ({ ...prev, artworkUrl: e.target.value }))
                   }
                   placeholder="https://..."
-                  className="min-h-10 w-full rounded-xl border border-[#E9DDF5] px-3 text-xs text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-xs"
                 />
               </div>
 
@@ -611,10 +646,13 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                   type="url"
                   value={form.externalLink}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, externalLink: e.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      externalLink: e.target.value,
+                    }))
                   }
                   placeholder="https://open.spotify.com/..."
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -629,7 +667,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, noteEn: e.target.value }))
                     }
-                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -642,14 +680,14 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, noteId: e.target.value }))
                     }
-                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#F8E8EE] pt-4">
                 <div className="flex flex-wrap gap-4">
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
+                  <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
                     <input
                       type="checkbox"
                       checked={form.isFeatured}
@@ -664,7 +702,7 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                     <span>Lagu Unggulan (Featured)</span>
                   </label>
 
-                  <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
+                  <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
                     <input
                       type="checkbox"
                       checked={form.isPublished}
@@ -680,18 +718,18 @@ export function MusicManager({ initialItems, loadError }: MusicManagerProps) {
                   </label>
                 </div>
 
-                <div className="flex gap-2">
+                <div className="flex w-full gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="min-h-10 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D]"
+                    className="min-h-11 flex-1 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] sm:flex-none"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={isPending || isUploading}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B87D95] disabled:opacity-60"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#C98FA6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B87D95] disabled:opacity-60 sm:flex-none"
                   >
                     {isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

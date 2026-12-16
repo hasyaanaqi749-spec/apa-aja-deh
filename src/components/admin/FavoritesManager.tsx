@@ -1,6 +1,11 @@
 'use client';
 
-import { useState, useTransition, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useState,
+  useTransition,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -30,6 +35,10 @@ import {
   AdminNotice,
   AdminPageHeader,
 } from '@/components/admin/AdminUiPrimitives';
+import {
+  compressAndUploadDiaryImage,
+  formatFileSizeLabel,
+} from '@/lib/utils/uploadAdminImage';
 import type { FavoriteCategory, PastelTone } from '@/types/content';
 
 interface FavoritesManagerProps {
@@ -71,21 +80,22 @@ const EMPTY_FORM: SaveFavoritePayload = {
   isPublished: true,
 };
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-const MAX_BYTES = 5 * 1024 * 1024;
-
 export function FavoritesManager({
   initialItems,
   loadError,
 }: FavoritesManagerProps) {
   const router = useRouter();
   const [search, setSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'published' | 'draft'>('all');
+  const [statusFilter, setStatusFilter] = useState<
+    'all' | 'published' | 'draft'
+  >('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
 
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [form, setForm] = useState<SaveFavoritePayload>(EMPTY_FORM);
-  const [deleteTarget, setDeleteTarget] = useState<AdminFavoriteRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AdminFavoriteRecord | null>(
+    null
+  );
 
   const [isUploading, setIsUploading] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -97,7 +107,9 @@ export function FavoritesManager({
   const filteredItems = initialItems.filter((item) => {
     if (statusFilter === 'published' && !item.isPublished) return false;
     if (statusFilter === 'draft' && item.isPublished) return false;
-    if (categoryFilter !== 'all' && item.category !== categoryFilter) return false;
+    if (categoryFilter !== 'all' && item.category !== categoryFilter) {
+      return false;
+    }
 
     const keyword = search.trim().toLowerCase();
     if (!keyword) return true;
@@ -141,48 +153,28 @@ export function FavoritesManager({
     event.target.value = '';
     if (!file) return;
 
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      setFeedback({
-        variant: 'error',
-        message: 'Format gambar harus JPEG, PNG, WebP, atau GIF.',
-      });
-      return;
-    }
-
-    if (file.size > MAX_BYTES) {
-      setFeedback({
-        variant: 'error',
-        message: 'Ukuran gambar maksimal 5 MB.',
-      });
-      return;
-    }
-
+    setFeedback(null);
     setIsUploading(true);
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('folder', 'favorites');
 
-      const res = await fetch('/api/admin/upload', { method: 'POST', body });
-      const data = (await res.json()) as { publicUrl?: string; error?: string };
+    const result = await compressAndUploadDiaryImage(file, 'favorites');
+    setIsUploading(false);
 
-      if (!res.ok || !data.publicUrl) {
-        setFeedback({
-          variant: 'error',
-          message: data.error ?? 'Gagal mengunggah gambar cover.',
-        });
-        return;
-      }
-
-      setForm((prev) => ({ ...prev, coverImageUrl: data.publicUrl ?? '' }));
-    } catch {
+    if (!result.ok) {
       setFeedback({
         variant: 'error',
-        message: 'Terjadi kesalahan jaringan saat mengunggah gambar.',
+        message: result.error,
       });
-    } finally {
-      setIsUploading(false);
+      return;
     }
+
+    setForm((prev) => ({ ...prev, coverImageUrl: result.publicUrl }));
+    const sizeInfo = result.wasCompressed
+      ? ` (${formatFileSizeLabel(result.originalBytes)} → ${formatFileSizeLabel(result.uploadedBytes)})`
+      : '';
+    setFeedback({
+      variant: 'success',
+      message: `Gambar cover siap disimpan${sizeInfo}!`,
+    });
   };
 
   const handleSubmitForm = (event: FormEvent<HTMLFormElement>) => {
@@ -204,7 +196,10 @@ export function FavoritesManager({
   const handleTogglePublish = (item: AdminFavoriteRecord) => {
     setFeedback(null);
     startTransition(async () => {
-      const result = await toggleFavoritePublishAction(item.id, !item.isPublished);
+      const result = await toggleFavoritePublishAction(
+        item.id,
+        !item.isPublished
+      );
       setFeedback({
         variant: result.success ? 'success' : 'error',
         message: result.message,
@@ -239,7 +234,7 @@ export function FavoritesManager({
           <div className="flex flex-wrap gap-2">
             <Link
               href="/favorites"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/60"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/60"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Halaman Publik</span>
@@ -247,7 +242,7 @@ export function FavoritesManager({
             <button
               type="button"
               onClick={openCreateModal}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B87D95]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B87D95]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Favorite</span>
@@ -257,7 +252,11 @@ export function FavoritesManager({
       />
 
       {loadError ? (
-        <AdminNotice variant="error" title="Gagal memuat data" message={loadError} />
+        <AdminNotice
+          variant="error"
+          title="Gagal memuat data"
+          message={loadError}
+        />
       ) : null}
 
       {feedback && !isModalOpen ? (
@@ -273,7 +272,7 @@ export function FavoritesManager({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari judul, kreator, atau catatan..."
-            className="min-h-10 w-full rounded-2xl border border-[#E9DDF5] bg-white pl-10 pr-4 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+            className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white pl-10 pr-4 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
           />
         </div>
 
@@ -281,7 +280,7 @@ export function FavoritesManager({
           aria-label="Filter kategori"
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="min-h-10 rounded-2xl border border-[#E9DDF5] bg-white px-3 text-xs font-medium text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+          className="min-h-11 rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base font-medium text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-xs"
         >
           <option value="all">Semua Kategori</option>
           {CATEGORY_OPTIONS.map((opt) => (
@@ -297,7 +296,7 @@ export function FavoritesManager({
           onChange={(e) =>
             setStatusFilter(e.target.value as 'all' | 'published' | 'draft')
           }
-          className="min-h-10 rounded-2xl border border-[#E9DDF5] bg-white px-3 text-xs font-medium text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+          className="min-h-11 rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base font-medium text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-xs"
         >
           <option value="all">Semua Status ({initialItems.length})</option>
           <option value="published">Published</option>
@@ -319,7 +318,7 @@ export function FavoritesManager({
               <button
                 type="button"
                 onClick={openCreateModal}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B87D95]"
+                className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B87D95]"
               >
                 <Plus className="h-4 w-4" />
                 <span>Tambah Favorite Pertama</span>
@@ -376,7 +375,7 @@ export function FavoritesManager({
                   </div>
                 </div>
 
-                {(item.noteId || item.noteEn) ? (
+                {item.noteId || item.noteEn ? (
                   <p className="mt-3 line-clamp-2 text-xs text-[#806B70]">
                     {item.noteId || item.noteEn}
                   </p>
@@ -394,7 +393,7 @@ export function FavoritesManager({
                     disabled={isPending}
                     onClick={() => handleTogglePublish(item)}
                     title={item.isPublished ? 'Jadikan Draft' : 'Publikasikan'}
-                    className="inline-flex min-h-9 items-center gap-1 rounded-xl border border-[#E9DDF5] bg-white px-2.5 py-1 text-xs font-medium text-[#51454D] hover:bg-[#FFF2D9]/60 disabled:opacity-50"
+                    className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-[#E9DDF5] bg-white px-2.5 py-1 text-xs font-medium text-[#51454D] hover:bg-[#FFF2D9]/60 disabled:opacity-50"
                   >
                     {item.isPublished ? (
                       <EyeOff className="h-3.5 w-3.5" />
@@ -409,7 +408,7 @@ export function FavoritesManager({
                     disabled={isPending}
                     onClick={() => openEditModal(item)}
                     aria-label={`Edit ${item.title}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E9DDF5] bg-white text-[#51454D] hover:bg-[#E9DDF5]/60 disabled:opacity-50"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E9DDF5] bg-white text-[#51454D] hover:bg-[#E9DDF5]/60 disabled:opacity-50"
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </button>
@@ -419,7 +418,7 @@ export function FavoritesManager({
                     disabled={isPending}
                     onClick={() => setDeleteTarget(item)}
                     aria-label={`Hapus ${item.title}`}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#F8E8EE] bg-white text-[#B85C7E] hover:bg-[#F8E8EE] disabled:opacity-50"
+                    className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#F8E8EE] bg-white text-[#B85C7E] hover:bg-[#F8E8EE] disabled:opacity-50"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>
@@ -435,9 +434,9 @@ export function FavoritesManager({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#51454D]/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#51454D]/40 p-2 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow">
+          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
             <div className="flex items-center justify-between border-b border-[#F8E8EE] pb-4">
               <h2 className="font-serif text-xl font-semibold text-[#51454D]">
                 {form.id ? 'Edit Favorite' : 'Tambah Favorite Baru'}
@@ -446,7 +445,7 @@ export function FavoritesManager({
                 type="button"
                 onClick={() => setIsModalOpen(false)}
                 aria-label="Tutup modal"
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#806B70] hover:bg-[#F8E8EE]"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#806B70] hover:bg-[#F8E8EE]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -454,7 +453,10 @@ export function FavoritesManager({
 
             {feedback ? (
               <div className="mt-4">
-                <AdminNotice variant={feedback.variant} message={feedback.message} />
+                <AdminNotice
+                  variant={feedback.variant}
+                  message={feedback.message}
+                />
               </div>
             ) : null}
 
@@ -469,10 +471,13 @@ export function FavoritesManager({
                     onChange={(e) =>
                       setForm((prev) => ({
                         ...prev,
-                        category: e.target.value as Exclude<FavoriteCategory, 'music'>,
+                        category: e.target.value as Exclude<
+                          FavoriteCategory,
+                          'music'
+                        >,
                       }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   >
                     {CATEGORY_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -494,7 +499,7 @@ export function FavoritesManager({
                       setForm((prev) => ({ ...prev, title: e.target.value }))
                     }
                     placeholder="Contoh: Whisper of the Heart"
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -512,7 +517,7 @@ export function FavoritesManager({
                       }))
                     }
                     placeholder="Contoh: Studio Ghibli"
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -529,7 +534,7 @@ export function FavoritesManager({
                           tone: e.target.value as PastelTone,
                         }))
                       }
-                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     >
                       {TONE_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -551,43 +556,73 @@ export function FavoritesManager({
                           sortOrder: Number(e.target.value) || 0,
                         }))
                       }
-                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                   </div>
                 </div>
               </div>
 
               {/* Upload Cover */}
-              <div className="rounded-2xl border border-[#F8E8EE] bg-white p-4 space-y-3">
+              <div className="space-y-3 rounded-2xl border border-[#F8E8EE] bg-white p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <span className="text-xs font-medium text-[#51454D]">
-                    Gambar Cover (Opsional, maks. 5 MB)
+                    Gambar Cover (Otomatis dikompres)
                   </span>
-                  <label className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E9DDF5] px-3 py-1.5 text-xs font-semibold text-[#51454D] hover:bg-[#DECBF2]">
-                    {isUploading ? (
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    ) : (
-                      <ImagePlus className="h-3.5 w-3.5" />
-                    )}
-                    <span>{isUploading ? 'Mengunggah...' : 'Unggah Gambar'}</span>
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/gif"
-                      onChange={handleCoverUpload}
-                      disabled={isUploading || isPending}
-                      className="sr-only"
-                    />
-                  </label>
+                  <div className="flex items-center gap-2">
+                    <label className="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl bg-[#E9DDF5] px-3 py-1.5 text-xs font-semibold text-[#51454D] hover:bg-[#DECBF2]">
+                      {isUploading ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <ImagePlus className="h-3.5 w-3.5" />
+                      )}
+                      <span>
+                        {isUploading ? 'Mengompres...' : 'Unggah Gambar'}
+                      </span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleCoverUpload}
+                        disabled={isUploading || isPending}
+                        className="sr-only"
+                      />
+                    </label>
+                    {form.coverImageUrl ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setForm((prev) => ({ ...prev, coverImageUrl: '' }))
+                        }
+                        className="inline-flex min-h-10 items-center rounded-xl border border-[#F8E8EE] px-2.5 text-xs font-medium text-[#B85C7E] hover:bg-[#F8E8EE]"
+                      >
+                        Hapus
+                      </button>
+                    ) : null}
+                  </div>
                 </div>
+
+                {form.coverImageUrl ? (
+                  <div className="relative h-24 w-24 overflow-hidden rounded-2xl border border-[#E9DDF5] bg-[#F8E8EE]/40">
+                    <Image
+                      src={form.coverImageUrl}
+                      alt="Preview gambar cover"
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  </div>
+                ) : null}
 
                 <input
                   type="url"
                   value={form.coverImageUrl}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, coverImageUrl: e.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      coverImageUrl: e.target.value,
+                    }))
                   }
                   placeholder="https://... (otomatis terisi setelah upload)"
-                  className="min-h-10 w-full rounded-xl border border-[#E9DDF5] px-3 text-xs text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-xs"
                 />
               </div>
 
@@ -599,10 +634,13 @@ export function FavoritesManager({
                   type="url"
                   value={form.externalLink}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, externalLink: e.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      externalLink: e.target.value,
+                    }))
                   }
                   placeholder="https://..."
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -617,7 +655,7 @@ export function FavoritesManager({
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, noteEn: e.target.value }))
                     }
-                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -630,13 +668,13 @@ export function FavoritesManager({
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, noteId: e.target.value }))
                     }
-                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#F8E8EE] pt-4">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
+                <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
                   <input
                     type="checkbox"
                     checked={form.isPublished}
@@ -651,19 +689,19 @@ export function FavoritesManager({
                   <span>Publikasikan ke website (Published)</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex w-full gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
                     disabled={isPending}
-                    className="min-h-10 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/50"
+                    className="min-h-11 flex-1 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/50 sm:flex-none"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={isPending || isUploading}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B87D95] disabled:opacity-60"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#C98FA6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B87D95] disabled:opacity-60 sm:flex-none"
                   >
                     {isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

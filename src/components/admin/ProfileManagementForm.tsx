@@ -1,8 +1,14 @@
 'use client';
 
-import { useState, useTransition, type ChangeEvent, type FormEvent } from 'react';
+import {
+  useState,
+  useTransition,
+  type ChangeEvent,
+  type FormEvent,
+} from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   ExternalLink,
   ImagePlus,
@@ -18,6 +24,10 @@ import {
   AdminNotice,
   AdminPageHeader,
 } from '@/components/admin/AdminUiPrimitives';
+import {
+  compressAndUploadDiaryImage,
+  formatFileSizeLabel,
+} from '@/lib/utils/uploadAdminImage';
 
 interface ProfileManagementFormProps {
   initialProfile: AdminProfileFormData;
@@ -25,19 +35,12 @@ interface ProfileManagementFormProps {
   loadError: string | null;
 }
 
-const ALLOWED_CLIENT_TYPES = [
-  'image/jpeg',
-  'image/png',
-  'image/webp',
-  'image/gif',
-];
-const MAX_CLIENT_BYTES = 5 * 1024 * 1024;
-
 export function ProfileManagementForm({
   initialProfile,
   profileExists,
   loadError,
 }: ProfileManagementFormProps) {
+  const router = useRouter();
   const [form, setForm] = useState<AdminProfileFormData>(initialProfile);
   const [existsInDb, setExistsInDb] = useState(profileExists);
   const [isUploading, setIsUploading] = useState(false);
@@ -52,62 +55,28 @@ export function ProfileManagementForm({
     event.target.value = '';
     if (!file) return;
 
-    if (!ALLOWED_CLIENT_TYPES.includes(file.type)) {
-      setFeedback({
-        variant: 'error',
-        message: 'Format foto harus JPEG, PNG, WebP, atau GIF.',
-      });
-      return;
-    }
-
-    if (file.size > MAX_CLIENT_BYTES) {
-      setFeedback({
-        variant: 'error',
-        message: 'Ukuran foto maksimal 5 MB.',
-      });
-      return;
-    }
-
     setFeedback(null);
     setIsUploading(true);
 
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('folder', 'profile');
+    const result = await compressAndUploadDiaryImage(file, 'profile');
+    setIsUploading(false);
 
-      const response = await fetch('/api/admin/upload', {
-        method: 'POST',
-        body,
-      });
-
-      const data = (await response.json()) as {
-        publicUrl?: string;
-        error?: string;
-      };
-
-      if (!response.ok || !data.publicUrl) {
-        setFeedback({
-          variant: 'error',
-          message: data.error ?? 'Gagal mengunggah foto profil.',
-        });
-        return;
-      }
-
-      setForm((prev) => ({ ...prev, avatarUrl: data.publicUrl ?? '' }));
-      setFeedback({
-        variant: 'success',
-        message:
-          'Foto profil berhasil diunggah ke Storage! Klik "Simpan Profil" untuk menyimpan perubahan.',
-      });
-    } catch {
+    if (!result.ok) {
       setFeedback({
         variant: 'error',
-        message: 'Terjadi kesalahan jaringan saat mengunggah foto.',
+        message: result.error,
       });
-    } finally {
-      setIsUploading(false);
+      return;
     }
+
+    setForm((prev) => ({ ...prev, avatarUrl: result.publicUrl }));
+    const sizeInfo = result.wasCompressed
+      ? ` (Dioptimalkan otomatis ${formatFileSizeLabel(result.originalBytes)} → ${formatFileSizeLabel(result.uploadedBytes)})`
+      : '';
+    setFeedback({
+      variant: 'success',
+      message: `Foto profil berhasil diunggah${sizeInfo}! Klik "Simpan Profil" untuk menyimpan perubahan.`,
+    });
   };
 
   const handleAddTrait = () => {
@@ -168,6 +137,7 @@ export function ProfileManagementForm({
           variant: 'success',
           message: result.message,
         });
+        router.refresh();
       } else {
         setFeedback({
           variant: 'error',
@@ -184,13 +154,28 @@ export function ProfileManagementForm({
         title="Kelola Profil Oniel"
         description="Edit informasi halaman About Me, foto profil, fakta cepat, serta konten bilingual (EN & ID)."
         action={
-          <Link
-            href="/about"
-            className="inline-flex min-h-10 items-center gap-2 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] transition-colors hover:bg-[#F8E8EE]/60"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>Lihat Halaman About</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/about"
+              className="inline-flex min-h-11 items-center gap-2 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] transition-colors hover:bg-[#F8E8EE]/60"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              <span>Lihat About</span>
+            </Link>
+            <button
+              type="submit"
+              form="profile-management-form"
+              disabled={isPending || isUploading}
+              className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#B87D95] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isPending ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Save className="h-4 w-4" />
+              )}
+              <span>{isPending ? 'Menyimpan...' : 'Simpan Profil'}</span>
+            </button>
+          </div>
         }
       />
 
@@ -214,15 +199,19 @@ export function ProfileManagementForm({
         <AdminNotice variant={feedback.variant} message={feedback.message} />
       ) : null}
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form
+        id="profile-management-form"
+        onSubmit={handleSubmit}
+        className="space-y-6"
+      >
         {/* 1. Status Publikasi & Foto Profil */}
         <div className="grid gap-6 lg:grid-cols-3">
-          <div className="rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow">
+          <div className="rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
             <h2 className="font-serif text-lg font-semibold text-[#51454D]">
               Foto Profil
             </h2>
             <p className="mt-1 text-xs text-[#806B70]">
-              Format JPEG, PNG, WebP, atau GIF (maks. 5 MB).
+              Foto besar dari galeri/kamera HP otomatis dikompres agar ringan.
             </p>
 
             <div className="mt-4 flex flex-col items-center gap-4">
@@ -241,18 +230,20 @@ export function ProfileManagementForm({
               </div>
 
               <div className="flex w-full flex-col gap-2">
-                <label className="flex min-h-10 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#E9DDF5] px-4 py-2 text-xs font-semibold text-[#51454D] transition-colors hover:bg-[#DECBF2]">
+                <label className="flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#E9DDF5] px-4 py-2 text-xs font-semibold text-[#51454D] transition-colors hover:bg-[#DECBF2]">
                   {isUploading ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
                     <ImagePlus className="h-4 w-4" />
                   )}
                   <span>
-                    {isUploading ? 'Mengunggah...' : 'Unggah Foto Baru'}
+                    {isUploading
+                      ? 'Mengompres & mengunggah...'
+                      : 'Unggah Foto Baru'}
                   </span>
                   <input
                     type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    accept="image/*"
                     onChange={handleAvatarUpload}
                     disabled={isUploading || isPending}
                     className="sr-only"
@@ -262,9 +253,11 @@ export function ProfileManagementForm({
                 {form.avatarUrl ? (
                   <button
                     type="button"
-                    onClick={() => setForm((prev) => ({ ...prev, avatarUrl: '' }))}
+                    onClick={() =>
+                      setForm((prev) => ({ ...prev, avatarUrl: '' }))
+                    }
                     disabled={isUploading || isPending}
-                    className="min-h-9 rounded-xl border border-[#F8E8EE] bg-white px-3 py-1.5 text-xs font-medium text-[#806B70] transition-colors hover:bg-[#F8E8EE]/60 hover:text-[#7E3F57]"
+                    className="min-h-10 rounded-xl border border-[#F8E8EE] bg-white px-3 py-1.5 text-xs font-medium text-[#806B70] transition-colors hover:bg-[#F8E8EE]/60 hover:text-[#7E3F57]"
                   >
                     Hapus Foto
                   </button>
@@ -286,14 +279,14 @@ export function ProfileManagementForm({
                     setForm((prev) => ({ ...prev, avatarUrl: e.target.value }))
                   }
                   placeholder="https://..."
-                  className="min-h-10 w-full rounded-xl border border-[#E9DDF5] bg-white px-3 text-xs text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-xs"
                 />
               </div>
             </div>
           </div>
 
           {/* Identitas Utama & Status Publikasi */}
-          <div className="rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow lg:col-span-2 space-y-4">
+          <div className="space-y-4 rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow lg:col-span-2">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F8E8EE] pb-4">
               <div>
                 <h2 className="font-serif text-lg font-semibold text-[#51454D]">
@@ -304,12 +297,15 @@ export function ProfileManagementForm({
                 </p>
               </div>
 
-              <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-2xl border border-[#E9DDF5] bg-white px-3.5 py-2">
+              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-2xl border border-[#E9DDF5] bg-white px-3.5 py-2">
                 <input
                   type="checkbox"
                   checked={form.isPublished}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, isPublished: e.target.checked }))
+                    setForm((prev) => ({
+                      ...prev,
+                      isPublished: e.target.checked,
+                    }))
                   }
                   className="h-4 w-4 accent-[#C98FA6]"
                 />
@@ -336,7 +332,7 @@ export function ProfileManagementForm({
                     setForm((prev) => ({ ...prev, fullName: e.target.value }))
                   }
                   placeholder="Ohyul Kwon"
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -352,7 +348,7 @@ export function ProfileManagementForm({
                     setForm((prev) => ({ ...prev, nickname: e.target.value }))
                   }
                   placeholder="Oniel"
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -370,7 +366,7 @@ export function ProfileManagementForm({
                     }))
                   }
                   placeholder="contoh: 14 May"
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -386,7 +382,7 @@ export function ProfileManagementForm({
                       setForm((prev) => ({ ...prev, mbti: e.target.value }))
                     }
                     placeholder="INFP"
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -400,7 +396,7 @@ export function ProfileManagementForm({
                       setForm((prev) => ({ ...prev, zodiac: e.target.value }))
                     }
                     placeholder="Taurus"
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
@@ -415,7 +411,7 @@ export function ProfileManagementForm({
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, roleNoteEn: e.target.value }))
                   }
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
 
@@ -429,7 +425,7 @@ export function ProfileManagementForm({
                   onChange={(e) =>
                     setForm((prev) => ({ ...prev, roleNoteId: e.target.value }))
                   }
-                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                  className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                 />
               </div>
             </div>
@@ -437,7 +433,7 @@ export function ProfileManagementForm({
         </div>
 
         {/* 2. Teks Bilingual (English & Indonesia) */}
-        <div className="rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow space-y-5">
+        <div className="space-y-5 rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
           <div>
             <h2 className="font-serif text-lg font-semibold text-[#51454D]">
               Cerita &amp; Deskripsi Bilingual (EN &amp; ID)
@@ -458,7 +454,7 @@ export function ProfileManagementForm({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, taglineEn: e.target.value }))
                 }
-                className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
             <div>
@@ -471,7 +467,7 @@ export function ProfileManagementForm({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, taglineId: e.target.value }))
                 }
-                className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -488,7 +484,7 @@ export function ProfileManagementForm({
                     introductionEn: e.target.value,
                   }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
             <div>
@@ -504,7 +500,7 @@ export function ProfileManagementForm({
                     introductionId: e.target.value,
                   }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -518,7 +514,7 @@ export function ProfileManagementForm({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, bioEn: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
             <div>
@@ -531,7 +527,7 @@ export function ProfileManagementForm({
                 onChange={(e) =>
                   setForm((prev) => ({ ...prev, bioId: e.target.value }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -548,7 +544,7 @@ export function ProfileManagementForm({
                     personalitySummaryEn: e.target.value,
                   }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
             <div>
@@ -564,7 +560,7 @@ export function ProfileManagementForm({
                     personalitySummaryId: e.target.value,
                   }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
 
@@ -581,7 +577,7 @@ export function ProfileManagementForm({
                     personalBackgroundEn: e.target.value,
                   }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
             <div>
@@ -597,14 +593,14 @@ export function ProfileManagementForm({
                     personalBackgroundId: e.target.value,
                   }))
                 }
-                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
               />
             </div>
           </div>
         </div>
 
         {/* 3. Personality Traits Builder */}
-        <div className="rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow space-y-4">
+        <div className="space-y-4 rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg font-semibold text-[#51454D]">
@@ -617,7 +613,7 @@ export function ProfileManagementForm({
             <button
               type="button"
               onClick={handleAddTrait}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#E9DDF5] px-4 py-2 text-xs font-semibold text-[#51454D] transition-colors hover:bg-[#DECBF2]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-[#E9DDF5] px-4 py-2 text-xs font-semibold text-[#51454D] transition-colors hover:bg-[#DECBF2]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Trait</span>
@@ -633,7 +629,7 @@ export function ProfileManagementForm({
               {form.personalityTraits.map((trait, idx) => (
                 <div
                   key={trait.id}
-                  className="rounded-2xl border border-[#F8E8EE] bg-white p-4 space-y-3"
+                  className="space-y-3 rounded-2xl border border-[#F8E8EE] bg-white p-4"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#806B70]">
@@ -642,7 +638,7 @@ export function ProfileManagementForm({
                     <button
                       type="button"
                       onClick={() => handleRemoveTrait(trait.id)}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium text-[#B85C7E] hover:bg-[#F8E8EE]"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium text-[#B85C7E] hover:bg-[#F8E8EE]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Hapus</span>
@@ -665,7 +661,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="min-h-10 rounded-xl border border-[#E9DDF5] px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                     <input
                       type="text"
@@ -682,7 +678,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="min-h-10 rounded-xl border border-[#E9DDF5] px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                     <textarea
                       rows={2}
@@ -702,7 +698,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="rounded-xl border border-[#E9DDF5] p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="rounded-xl border border-[#E9DDF5] p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                     <textarea
                       rows={2}
@@ -722,7 +718,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="rounded-xl border border-[#E9DDF5] p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="rounded-xl border border-[#E9DDF5] p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                   </div>
                 </div>
@@ -732,7 +728,7 @@ export function ProfileManagementForm({
         </div>
 
         {/* 4. Extra Details Builder */}
-        <div className="rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow space-y-4">
+        <div className="space-y-4 rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-serif text-lg font-semibold text-[#51454D]">
@@ -745,7 +741,7 @@ export function ProfileManagementForm({
             <button
               type="button"
               onClick={handleAddExtraDetail}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#DCEAF5] px-4 py-2 text-xs font-semibold text-[#37546D] transition-colors hover:bg-[#CCE0F0]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-[#DCEAF5] px-4 py-2 text-xs font-semibold text-[#37546D] transition-colors hover:bg-[#CCE0F0]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Detail</span>
@@ -761,7 +757,7 @@ export function ProfileManagementForm({
               {form.extraDetails.map((detail, idx) => (
                 <div
                   key={detail.id}
-                  className="rounded-2xl border border-[#F8E8EE] bg-white p-4 space-y-3"
+                  className="space-y-3 rounded-2xl border border-[#F8E8EE] bg-white p-4"
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold text-[#806B70]">
@@ -770,7 +766,7 @@ export function ProfileManagementForm({
                     <button
                       type="button"
                       onClick={() => handleRemoveExtraDetail(detail.id)}
-                      className="inline-flex min-h-8 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium text-[#B85C7E] hover:bg-[#F8E8EE]"
+                      className="inline-flex min-h-9 items-center gap-1 rounded-xl px-2.5 py-1 text-xs font-medium text-[#B85C7E] hover:bg-[#F8E8EE]"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                       <span>Hapus</span>
@@ -793,7 +789,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="min-h-10 rounded-xl border border-[#E9DDF5] px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                     <input
                       type="text"
@@ -810,7 +806,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="min-h-10 rounded-xl border border-[#E9DDF5] px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                     <input
                       type="text"
@@ -827,7 +823,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="min-h-10 rounded-xl border border-[#E9DDF5] px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                     <input
                       type="text"
@@ -844,7 +840,7 @@ export function ProfileManagementForm({
                           ),
                         }));
                       }}
-                      className="min-h-10 rounded-xl border border-[#E9DDF5] px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                      className="min-h-11 rounded-xl border border-[#E9DDF5] px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                     />
                   </div>
                 </div>
@@ -858,7 +854,7 @@ export function ProfileManagementForm({
           <button
             type="submit"
             disabled={isPending || isUploading}
-            className="inline-flex min-h-11 items-center gap-2 rounded-2xl bg-[#C98FA6] px-6 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#B87D95] disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#C98FA6] px-6 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#B87D95] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
           >
             {isPending ? (
               <Loader2 className="h-4 w-4 animate-spin" />

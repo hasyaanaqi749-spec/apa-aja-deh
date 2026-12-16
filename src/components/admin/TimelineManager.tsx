@@ -154,7 +154,7 @@ export function TimelineManager({
           <div className="flex flex-wrap gap-2">
             <Link
               href="/timeline"
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/60"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] hover:bg-[#F8E8EE]/60"
             >
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Halaman Publik</span>
@@ -162,7 +162,7 @@ export function TimelineManager({
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B87D95]"
+              className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-[#B87D95]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Momen</span>
@@ -172,7 +172,11 @@ export function TimelineManager({
       />
 
       {loadError ? (
-        <AdminNotice variant="error" title="Gagal memuat data" message={loadError} />
+        <AdminNotice
+          variant="error"
+          title="Gagal memuat data"
+          message={loadError}
+        />
       ) : null}
 
       {feedback && !isModalOpen ? (
@@ -187,7 +191,7 @@ export function TimelineManager({
             <button
               type="button"
               onClick={openCreate}
-              className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B87D95]"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-4 py-2 text-xs font-semibold text-white hover:bg-[#B87D95]"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah Momen Pertama</span>
@@ -227,7 +231,7 @@ export function TimelineManager({
                 <h2 className="font-serif text-base font-semibold text-[#51454D]">
                   {item.titleId || item.titleEn}
                 </h2>
-                {(item.descriptionId || item.descriptionEn) ? (
+                {item.descriptionId || item.descriptionEn ? (
                   <p className="line-clamp-2 text-xs text-[#806B70]">
                     {item.descriptionId || item.descriptionEn}
                   </p>
@@ -242,7 +246,7 @@ export function TimelineManager({
                   type="button"
                   disabled={isPending}
                   onClick={() => handleTogglePublish(item)}
-                  className="inline-flex h-9 items-center gap-1 rounded-xl border border-[#E9DDF5] bg-white px-2.5 text-xs font-medium text-[#51454D] hover:bg-[#FFF2D9]/60"
+                  className="inline-flex h-10 items-center gap-1 rounded-xl border border-[#E9DDF5] bg-white px-2.5 text-xs font-medium text-[#51454D] hover:bg-[#FFF2D9]/60"
                 >
                   {item.isPublished ? (
                     <EyeOff className="h-3.5 w-3.5" />
@@ -256,7 +260,7 @@ export function TimelineManager({
                   disabled={isPending}
                   onClick={() => openEdit(item)}
                   aria-label={`Edit ${item.titleEn}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#E9DDF5] bg-white text-[#51454D] hover:bg-[#E9DDF5]/60"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#E9DDF5] bg-white text-[#51454D] hover:bg-[#E9DDF5]/60"
                 >
                   <Pencil className="h-3.5 w-3.5" />
                 </button>
@@ -265,7 +269,7 @@ export function TimelineManager({
                   disabled={isPending}
                   onClick={() => setDeleteTarget(item)}
                   aria-label={`Hapus ${item.titleEn}`}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-[#F8E8EE] bg-white text-[#B85C7E] hover:bg-[#F8E8EE]"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-[#F8E8EE] bg-white text-[#B85C7E] hover:bg-[#F8E8EE]"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -279,9 +283,9 @@ export function TimelineManager({
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#51454D]/40 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#51454D]/40 p-2 backdrop-blur-xs sm:items-center sm:p-4"
         >
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-6 paper-shadow">
+          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#E9DDF5] bg-[#FFFCFA] p-5 sm:p-6 paper-shadow">
             <div className="flex items-center justify-between border-b border-[#F8E8EE] pb-4">
               <h2 className="font-serif text-xl font-semibold text-[#51454D]">
                 {form.id ? 'Edit Momen Timeline' : 'Tambah Momen Timeline'}
@@ -289,7 +293,8 @@ export function TimelineManager({
               <button
                 type="button"
                 onClick={() => setIsModalOpen(false)}
-                className="flex h-9 w-9 items-center justify-center rounded-xl text-[#806B70] hover:bg-[#F8E8EE]"
+                aria-label="Tutup modal"
+                className="flex h-10 w-10 items-center justify-center rounded-xl text-[#806B70] hover:bg-[#F8E8EE]"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -297,7 +302,10 @@ export function TimelineManager({
 
             {feedback ? (
               <div className="mt-4">
-                <AdminNotice variant={feedback.variant} message={feedback.message} />
+                <AdminNotice
+                  variant={feedback.variant}
+                  message={feedback.message}
+                />
               </div>
             ) : null}
 
@@ -312,9 +320,12 @@ export function TimelineManager({
                     required
                     value={form.eventDate}
                     onChange={(e) =>
-                      setForm((prev) => ({ ...prev, eventDate: e.target.value }))
+                      setForm((prev) => ({
+                        ...prev,
+                        eventDate: e.target.value,
+                      }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -326,7 +337,7 @@ export function TimelineManager({
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, memoryId: e.target.value }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   >
                     <option value="">Tidak ditautkan</option>
                     {memoryOptions.map((m) => (
@@ -351,7 +362,7 @@ export function TimelineManager({
                       }))
                     }
                     placeholder="Contoh: Spring 2024"
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -368,7 +379,7 @@ export function TimelineManager({
                       }))
                     }
                     placeholder="Contoh: Musim Semi 2024"
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -383,7 +394,7 @@ export function TimelineManager({
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, titleEn: e.target.value }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -397,7 +408,7 @@ export function TimelineManager({
                     onChange={(e) =>
                       setForm((prev) => ({ ...prev, titleId: e.target.value }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3.5 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
 
@@ -413,7 +424,7 @@ export function TimelineManager({
                         tone: e.target.value as PastelTone,
                       }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   >
                     {TONE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -435,7 +446,7 @@ export function TimelineManager({
                         sortOrder: Number(e.target.value) || 0,
                       }))
                     }
-                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="min-h-11 w-full rounded-2xl border border-[#E9DDF5] bg-white px-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
@@ -454,7 +465,7 @@ export function TimelineManager({
                         descriptionEn: e.target.value,
                       }))
                     }
-                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
                 <div>
@@ -470,13 +481,13 @@ export function TimelineManager({
                         descriptionId: e.target.value,
                       }))
                     }
-                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-sm text-[#51454D] focus:border-[#C98FA6] focus:outline-none"
+                    className="w-full rounded-2xl border border-[#E9DDF5] bg-white p-3 text-base text-[#51454D] focus:border-[#C98FA6] focus:outline-none sm:text-sm"
                   />
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#F8E8EE] pt-4">
-                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
+                <label className="inline-flex min-h-10 cursor-pointer items-center gap-2 text-xs font-semibold text-[#51454D]">
                   <input
                     type="checkbox"
                     checked={form.isPublished}
@@ -491,18 +502,18 @@ export function TimelineManager({
                   <span>Published</span>
                 </label>
 
-                <div className="flex gap-2">
+                <div className="flex w-full gap-2 sm:w-auto">
                   <button
                     type="button"
                     onClick={() => setIsModalOpen(false)}
-                    className="min-h-10 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D]"
+                    className="min-h-11 flex-1 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-medium text-[#51454D] sm:flex-none"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={isPending}
-                    className="inline-flex min-h-10 items-center gap-1.5 rounded-2xl bg-[#C98FA6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B87D95] disabled:opacity-60"
+                    className="inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#C98FA6] px-5 py-2 text-xs font-semibold text-white hover:bg-[#B87D95] disabled:opacity-60 sm:flex-none"
                   >
                     {isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />

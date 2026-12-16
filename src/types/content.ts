@@ -150,6 +150,7 @@ export interface TimelineEventItem {
   title: BilingualText;
   description: BilingualText;
   hasLinkedMemory: boolean;
+  linkedMemoryId?: string | null;
   tone: PastelTone;
   sortOrder: number;
 }

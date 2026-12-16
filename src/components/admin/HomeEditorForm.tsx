@@ -24,6 +24,10 @@ import type {
   BilingualField,
   HomeSettingsPayload,
 } from '@/lib/supabase/adminHome';
+import {
+  compressAndUploadDiaryImage,
+  formatFileSizeLabel,
+} from '@/lib/utils/uploadAdminImage';
 
 interface HomeEditorFormProps {
   initialSettings: HomeSettingsPayload;
@@ -64,41 +68,26 @@ export function HomeEditorForm({
 
     setFeedback(null);
     setIsUploading(true);
-    try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('folder', 'profile');
 
-      const response = await fetch('/api/admin/upload', {
-        method: 'POST',
-        body,
-      });
-      const data = (await response.json()) as {
-        publicUrl?: string;
-        error?: string;
-      };
+    const result = await compressAndUploadDiaryImage(file, 'profile');
+    setIsUploading(false);
 
-      if (!response.ok || !data.publicUrl) {
-        setFeedback({
-          variant: 'error',
-          message: data.error ?? 'Gagal mengunggah foto.',
-        });
-        return;
-      }
-
-      setForm((prev) => ({ ...prev, polaroidImageUrl: data.publicUrl ?? '' }));
-      setFeedback({
-        variant: 'success',
-        message: 'Foto berhasil diunggah! Tekan Simpan Perubahan untuk menerapkan.',
-      });
-    } catch {
+    if (!result.ok) {
       setFeedback({
         variant: 'error',
-        message: 'Terjadi kesalahan saat mengunggah foto.',
+        message: result.error,
       });
-    } finally {
-      setIsUploading(false);
+      return;
     }
+
+    setForm((prev) => ({ ...prev, polaroidImageUrl: result.publicUrl }));
+    const sizeInfo = result.wasCompressed
+      ? ` (Dioptimalkan otomatis ${formatFileSizeLabel(result.originalBytes)} → ${formatFileSizeLabel(result.uploadedBytes)})`
+      : '';
+    setFeedback({
+      variant: 'success',
+      message: `Foto berhasil diunggah${sizeInfo}! Tekan Simpan Perubahan untuk menerapkan.`,
+    });
   };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -187,7 +176,7 @@ export function HomeEditorForm({
                   <ImagePlus className="h-4 w-4 text-[#C98FA6]" />
                 )}
                 <span>
-                  {isUploading ? 'Mengunggah...' : 'Unggah Foto dari Perangkat'}
+                  {isUploading ? 'Mengompres & mengunggah...' : 'Unggah Foto dari Perangkat'}
                 </span>
                 <input
                   type="file"

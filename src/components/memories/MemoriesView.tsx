@@ -2,6 +2,7 @@
 
 import Image from 'next/image';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
@@ -9,8 +10,10 @@ import {
   BookOpen,
   Calendar,
   Camera,
+  Check,
   MapPin,
   Search,
+  Share2,
   Sparkles,
   Users,
   X,
@@ -79,6 +82,8 @@ const UI_TEXT = {
     photoPlaceholder: 'Memory photo placeholder',
     readMore: 'Open polaroid',
     closeModal: 'Close memory',
+    copyLink: 'Copy link',
+    linkCopied: 'Link copied!',
     prevMemory: 'Previous memory',
     nextMemory: 'Next memory',
     emptyTitle: 'No memories saved in this category yet',
@@ -106,6 +111,8 @@ const UI_TEXT = {
     photoPlaceholder: 'Placeholder foto kenangan',
     readMore: 'Buka polaroid',
     closeModal: 'Tutup kenangan',
+    copyLink: 'Salin link',
+    linkCopied: 'Link tersalin!',
     prevMemory: 'Kenangan sebelumnya',
     nextMemory: 'Kenangan berikutnya',
     emptyTitle: 'Belum ada kenangan di kategori ini',
@@ -143,7 +150,7 @@ function MemoryCard({
     <button
       type="button"
       onClick={() => onSelect(item)}
-      className={`paper-shadow group flex h-full w-full flex-col justify-between rounded-2xl border border-line-soft p-4 text-left transition-all duration-200 hover:-translate-y-1.5 hover:rotate-0 hover:border-dusty-rose/50 hover:shadow-lg active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:rotate-0 cursor-pointer ${TONE_SURFACE[item.tone]} ${tiltClass}`}
+      className={`paper-shadow group flex h-full w-full cursor-pointer flex-col justify-between rounded-2xl border border-line-soft p-4 text-left transition-all duration-200 hover:-translate-y-1.5 hover:rotate-0 hover:border-dusty-rose/50 hover:shadow-lg active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:translate-y-0 motion-reduce:hover:rotate-0 ${TONE_SURFACE[item.tone]} ${tiltClass}`}
     >
       <div className="w-full">
         <div className="flex items-center justify-between gap-2 pb-2.5">
@@ -203,7 +210,7 @@ function MemoryCard({
         </p>
       </div>
 
-      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-dark-text group-hover:underline underline-offset-4">
+      <span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-dark-text underline-offset-4 group-hover:underline">
         <span>{copy.readMore}</span>
         <ArrowRight
           className="h-3.5 w-3.5 text-warm-brown transition-transform duration-150 group-hover:translate-x-0.5 motion-reduce:transition-none"
@@ -256,9 +263,18 @@ function LightboxPhoto({
 export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
   const { language } = useLanguage();
   const copy = UI_TEXT[language];
+  const searchParams = useSearchParams();
+
   const [activeCategory, setActiveCategory] = useState<MemoryFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedMemory, setSelectedMemory] = useState<MemoryItem | null>(null);
+  const [selectedMemory, setSelectedMemory] = useState<MemoryItem | null>(
+    () => {
+      const targetId = searchParams.get('memory');
+      if (!targetId) return null;
+      return memories.find((item) => item.id === targetId) ?? null;
+    }
+  );
+  const [copiedLink, setCopiedLink] = useState(false);
 
   const counts = useMemo(() => {
     const map: Record<MemoryFilter, number> = {
@@ -297,12 +313,29 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
     return filteredMemories.findIndex((item) => item.id === selectedMemory.id);
   }, [filteredMemories, selectedMemory]);
 
+  const openMemory = (memory: MemoryItem) => {
+    setCopiedLink(false);
+    setSelectedMemory(memory);
+  };
+
+  const closeModal = () => {
+    setCopiedLink(false);
+    setSelectedMemory(null);
+    if (typeof window !== 'undefined' && window.location.search) {
+      window.history.replaceState(null, '', '/memories');
+    }
+  };
+
   useEffect(() => {
     if (!selectedMemory) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
+        setCopiedLink(false);
         setSelectedMemory(null);
+        if (window.location.search) {
+          window.history.replaceState(null, '', '/memories');
+        }
       } else if (event.key === 'ArrowLeft' && filteredMemories.length > 1) {
         const idx = filteredMemories.findIndex(
           (item) => item.id === selectedMemory.id
@@ -310,6 +343,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
         if (idx !== -1) {
           const prevIdx =
             (idx - 1 + filteredMemories.length) % filteredMemories.length;
+          setCopiedLink(false);
           setSelectedMemory(filteredMemories[prevIdx]);
         }
       } else if (event.key === 'ArrowRight' && filteredMemories.length > 1) {
@@ -318,6 +352,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
         );
         if (idx !== -1) {
           const nextIdx = (idx + 1) % filteredMemories.length;
+          setCopiedLink(false);
           setSelectedMemory(filteredMemories[nextIdx]);
         }
       }
@@ -331,13 +366,29 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
     if (selectedIndex === -1 || filteredMemories.length <= 1) return;
     const prevIdx =
       (selectedIndex - 1 + filteredMemories.length) % filteredMemories.length;
+    setCopiedLink(false);
     setSelectedMemory(filteredMemories[prevIdx]);
   };
 
   const handleNext = () => {
     if (selectedIndex === -1 || filteredMemories.length <= 1) return;
     const nextIdx = (selectedIndex + 1) % filteredMemories.length;
+    setCopiedLink(false);
     setSelectedMemory(filteredMemories[nextIdx]);
+  };
+
+  const handleCopyLink = async () => {
+    if (!selectedMemory || typeof window === 'undefined') return;
+    const shareUrl = `${window.location.origin}/memories?memory=${encodeURIComponent(
+      selectedMemory.id
+    )}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopiedLink(true);
+      window.setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      setCopiedLink(false);
+    }
   };
 
   return (
@@ -370,7 +421,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
                     role="tab"
                     aria-selected={isSelected}
                     onClick={() => setActiveCategory(category)}
-                    className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none cursor-pointer ${
+                    className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all duration-150 active:scale-[0.97] motion-reduce:transition-none ${
                       isSelected
                         ? 'border-dusty-rose/60 bg-blush text-dark-text shadow-xs'
                         : 'border-line-soft bg-soft-white text-warm-brown hover:bg-cream/80 hover:text-dark-text'
@@ -413,7 +464,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
                 <MemoryCard
                   item={memory}
                   index={idx}
-                  onSelect={(chosen) => setSelectedMemory(chosen)}
+                  onSelect={(chosen) => openMemory(chosen)}
                 />
               </ScrollReveal>
             ))}
@@ -440,7 +491,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
                   setActiveCategory('all');
                   setSearchQuery('');
                 }}
-                className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-xl border border-dusty-rose/40 bg-soft-white px-5 py-2.5 text-sm font-semibold text-dark-text hover:bg-cream active:scale-[0.98] transition-all duration-150 cursor-pointer"
+                className="mt-6 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-dusty-rose/40 bg-soft-white px-5 py-2.5 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-cream active:scale-[0.98]"
               >
                 <span>{copy.resetFilter}</span>
               </button>
@@ -453,7 +504,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
       <div className="mt-12 flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-6">
         <Link
           href="/music"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-soft bg-cream px-5 py-2.5 text-sm font-semibold text-dark-text hover:bg-blush/50 active:scale-[0.98] transition-all duration-150"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-soft bg-cream px-5 py-2.5 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-blush/50 active:scale-[0.98]"
         >
           <ArrowLeft className="h-4 w-4 text-warm-brown" aria-hidden="true" />
           <span>{copy.prevMusic}</span>
@@ -461,7 +512,7 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
 
         <Link
           href="/fun-facts"
-          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dusty-rose/40 bg-sage px-5 py-2.5 text-sm font-semibold text-dark-text hover:bg-sage/75 active:scale-[0.98] transition-all duration-150"
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-dusty-rose/40 bg-sage px-5 py-2.5 text-sm font-semibold text-dark-text transition-all duration-150 hover:bg-sage/75 active:scale-[0.98]"
         >
           <span>{copy.nextSupporting}</span>
           <ArrowRight className="h-4 w-4 text-warm-brown" aria-hidden="true" />
@@ -475,13 +526,13 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
           aria-modal="true"
           aria-label={selectedMemory.title[language]}
           className="fixed inset-0 z-50 flex items-center justify-center bg-dark-text/50 p-4 backdrop-blur-xs"
-          onClick={() => setSelectedMemory(null)}
+          onClick={closeModal}
         >
           <div
             className={`paper-shadow scrapbook-fade-in relative max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-line-soft p-5 sm:p-6 ${TONE_SURFACE[selectedMemory.tone]}`}
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between gap-3 pb-3">
+            <div className="flex items-center justify-between gap-2 pb-3">
               <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-warm-brown">
                 <span>
                   {copy.categories[selectedMemory.category]} ·{' '}
@@ -494,14 +545,35 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
                 ) : null}
               </div>
 
-              <button
-                type="button"
-                onClick={() => setSelectedMemory(null)}
-                aria-label={copy.closeModal}
-                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line-soft bg-soft-white text-dark-text hover:bg-blush active:scale-[0.96] transition-all duration-150 cursor-pointer"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyLink}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-line-soft bg-soft-white px-3 py-2 text-xs font-semibold text-dark-text transition-all duration-150 hover:bg-cream active:scale-[0.96]"
+                >
+                  {copiedLink ? (
+                    <Check
+                      className="h-4 w-4 text-[#4A7843]"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Share2
+                      className="h-4 w-4 text-warm-brown"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{copiedLink ? copy.linkCopied : copy.copyLink}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  aria-label={copy.closeModal}
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-line-soft bg-soft-white text-dark-text transition-all duration-150 hover:bg-blush active:scale-[0.96]"
+                >
+                  <X className="h-5 w-5" aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div className="relative overflow-hidden rounded-xl border border-line-soft bg-soft-white p-2 shadow-xs">
@@ -534,19 +606,25 @@ export function MemoriesView({ memories }: { memories: MemoryItem[] }) {
                 <button
                   type="button"
                   onClick={handlePrev}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line-soft bg-soft-white px-4 py-2 text-xs font-semibold text-dark-text hover:bg-cream active:scale-[0.97] transition-all duration-150 cursor-pointer"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-line-soft bg-soft-white px-4 py-2 text-xs font-semibold text-dark-text transition-all duration-150 hover:bg-cream active:scale-[0.97]"
                 >
-                  <ArrowLeft className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                  <ArrowLeft
+                    className="h-4 w-4 text-warm-brown"
+                    aria-hidden="true"
+                  />
                   <span>{copy.prevMemory}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleNext}
-                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-line-soft bg-soft-white px-4 py-2 text-xs font-semibold text-dark-text hover:bg-cream active:scale-[0.97] transition-all duration-150 cursor-pointer"
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl border border-line-soft bg-soft-white px-4 py-2 text-xs font-semibold text-dark-text transition-all duration-150 hover:bg-cream active:scale-[0.97]"
                 >
                   <span>{copy.nextMemory}</span>
-                  <ArrowRight className="h-4 w-4 text-warm-brown" aria-hidden="true" />
+                  <ArrowRight
+                    className="h-4 w-4 text-warm-brown"
+                    aria-hidden="true"
+                  />
                 </button>
               </div>
             ) : null}

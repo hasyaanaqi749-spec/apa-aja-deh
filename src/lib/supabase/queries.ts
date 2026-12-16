@@ -654,24 +654,32 @@ export async function getPublicTimelineEvents(): Promise<
       return { data: [], error: error.message };
     }
 
-    const mapped: TimelineEventItem[] = (data ?? []).map((row) => ({
-      id: row.id,
-      dateLabel: {
-        en: row.date_label_en ?? row.date_label ?? row.event_date,
-        id: row.date_label_id ?? row.date_label ?? row.event_date,
-      },
-      title: {
-        en: row.title_en,
-        id: row.title_id,
-      },
-      description: {
-        en: row.description_en ?? '',
-        id: row.description_id ?? row.description_en ?? '',
-      },
-      hasLinkedMemory: Boolean(row.memory_id),
-      tone: toPastelTone(row.tone, 'lavender'),
-      sortOrder: row.sort_order ?? 0,
-    }));
+    const mapped: TimelineEventItem[] = (data ?? []).map((row) => {
+      const linkedId =
+        typeof row.memory_id === 'string' && row.memory_id.trim().length > 0
+          ? row.memory_id.trim()
+          : null;
+
+      return {
+        id: row.id,
+        dateLabel: {
+          en: row.date_label_en ?? row.date_label ?? row.event_date,
+          id: row.date_label_id ?? row.date_label ?? row.event_date,
+        },
+        title: {
+          en: row.title_en,
+          id: row.title_id,
+        },
+        description: {
+          en: row.description_en ?? '',
+          id: row.description_id ?? row.description_en ?? '',
+        },
+        hasLinkedMemory: Boolean(linkedId),
+        linkedMemoryId: linkedId,
+        tone: toPastelTone(row.tone, 'lavender'),
+        sortOrder: row.sort_order ?? 0,
+      };
+    });
 
     return { data: mapped, error: null };
   } catch (err) {
