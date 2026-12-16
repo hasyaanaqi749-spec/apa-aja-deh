@@ -169,23 +169,30 @@ export function HomeEditorForm({
 
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap gap-2">
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-semibold text-[#51454D] hover:bg-[#FFF2D9]/60">
+              <div
+                className={`relative inline-flex min-h-11 items-center gap-2 overflow-hidden rounded-2xl border border-[#E9DDF5] bg-white px-4 py-2 text-xs font-semibold text-[#51454D] hover:bg-[#FFF2D9]/60 ${
+                  isUploading ? 'opacity-60' : ''
+                }`}
+              >
                 {isUploading ? (
                   <Loader2 className="h-4 w-4 animate-spin text-[#C98FA6]" />
                 ) : (
                   <ImagePlus className="h-4 w-4 text-[#C98FA6]" />
                 )}
                 <span>
-                  {isUploading ? 'Mengompres & mengunggah...' : 'Unggah Foto dari Perangkat'}
+                  {isUploading
+                    ? 'Mengompres & mengunggah...'
+                    : 'Unggah Foto dari Perangkat'}
                 </span>
                 <input
                   type="file"
                   accept="image/*"
+                  aria-label="Unggah Foto dari Perangkat"
                   disabled={isUploading}
                   onChange={handlePhotoUpload}
-                  className="hidden"
+                  className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 file:h-full file:w-full file:cursor-pointer disabled:cursor-not-allowed"
                 />
-              </label>
+              </div>
 
               {form.polaroidImageUrl ? (
                 <button
